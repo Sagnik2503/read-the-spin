@@ -26,7 +26,7 @@
   const GIVE = [9, 9, 6, 12, 14, 9, 9, 22, 20, 22, 20, 24, 15, 10, 25, 25, 25, 25, 25, 15, 12];
   const LIMIT = [[-60, 60], [-60, 60], [60, 97], [-130, 75], [-140, 90], [-25, 50], [-35, 40], [-50, 150], [-25, 125], [-75, 85], [8, 142], [-96, 80], [-62, 62], [-38, 24], [-40, 130], [-15, 110], [-60, 85], [8, 142], [-88, 80], [-62, 62], [-38, 24]];
 // Bone lengths in metres, those of the people in js/people.js. "tall" fits hip heights measured on a longer-legged player to these legs.
-  const BONE = { tall: 0.9275, hip: 0.0884, thigh: 0.3989, shin: 0.3967, upper: 0.2858, fore: 0.271, spine: [[0.1203, 0.0016], [0.153, 0.0069], [0.0764, 0.0055], [0.0764, 0.0056]], shoulder: [0.2, 0.107, -0.025], neck: [0.1996, -0.0075], head: [0.0662, -0.0203], ankle: [0.082, 0.13] };
+  const BONE = { tall: 0.995, hip: 0.11, thigh: 0.4341, shin: 0.4383, upper: 0.28, fore: 0.2757, spine: [[0.093, 0.0216], [0.0694, -0.0092], [0.09975, 0.01525], [0.09975, 0.01525]], shoulder: [0.187, 0.1088, -0.072], neck: [0.2152, -0.0614], head: [0.0975, -0.0343], ankle: [0.0699, 0.1464] };
 
   /* How the racket sits in the hand. The handle crosses the palm at a slant, so the blade points up from the forearm by "tilt" degrees.
      "wrist" is the wrist joint in the racket's own frame: -z tip, +y forehand rubber, +x upper edge. */
@@ -102,7 +102,7 @@
      like: the arm at contact. tip: where the racket's tip points at contact. back, foll: change of each joint from contact at the end of the backswing and
      in the finish. root: feet from the ball. feet: racket foot from the middle of the stance. Joints: hy, py, cy, lf, lx, then the seven of the arm. */
   const SERVE = {
-    pendulum: { grip: 1, root: [-0.36, 0.12], feet: [-6, 30], turn: -62, like: [84, -52, -56, 24, 8, -16, 34, 36, 106, -80, 6, -8], tip: [0.36, -0.72, -0.59], back: [2, -10, -20, -4, 5, 22, 6, -30, 4, -10, -14, 26], foll: [1, 14, 30, 3, -4, 8, -2, 20, -8, 14, 8, -14] },
+    pendulum: { grip: 1, root: [-0.36, 0.12], feet: [-6, 30], turn: -62, like: [84, -52, -56, 24, 8, -16, 34, 36, 106, -80, 6, -8], tip: [0.36, -0.72, -0.59], back: [2, -10, -20, -4, 5, 22, 6, -30, 4, -10, -14, 26], foll: [1, 14, 30, 3, -4, 24, 2, 16, -4, 14, 8, -14] },
     reverse: { grip: 1, root: [-0.42, 0.12], feet: [-6, 30], turn: -62, like: [84, -56, -60, 24, 8, -4, 42, 28, 98, -68, 2, -10], tip: [0.73, -0.57, -0.38], back: [1, 6, 10, 2, -2, -4, 10, 34, 16, 24, 32, 12], foll: [1, 4, 10, 0, 2, 8, -6, -28, -14, -26, -26, -8] },
     hook: { grip: 1, root: [-0.48, 0.12], feet: [-6, 30], turn: -62, like: [83, -56, -60, 24, 8, 4, 36, 8, 86, -54, -14, -7], tip: [0.84, -0.34, -0.42], back: [1, 2, 2, 2, 0, -8, 8, 26, 12, 34, 28, 16], foll: [1, 6, 14, 0, 0, 14, 4, -22, -16, -22, -20, -8] },
     tomahawk: { grip: 0, root: [-0.36, 0.5], feet: [30, 22], turn: -34, like: [72, -22, -20, 26, 10, 48, 38, 4, 104, 10, 0, 10], tip: [0.35, 0.82, -0.45], back: [1, -14, -24, -4, 6, -18, 4, -18, 8, -16, -22, 6], foll: [1, 12, 22, 4, -6, 14, -4, 20, -16, 24, 26, -16] },
@@ -124,6 +124,10 @@
     const tan = (j, c) => (j === 0 || j === n - 1 ? 0 : ((rows[j + 1][c] - rows[j][c]) / (ts[j + 1] - ts[j])) * ((ts[j] - ts[j - 1]) / (ts[j + 1] - ts[j - 1])) + ((rows[j][c] - rows[j - 1][c]) / (ts[j] - ts[j - 1])) * ((ts[j + 1] - ts[j]) / (ts[j + 1] - ts[j - 1])));
     return rows[0].map((_, c) => rows[i - 1][c] * (2 * k3 - 3 * k2 + 1) + rows[i][c] * (3 * k2 - 2 * k3) + tan(i - 1, c) * h * (k3 - 2 * k2 + k) + tan(i, c) * h * (k3 - k2));
   }
+  // Weight goes on to the back leg in a forehand backswing and comes off it through the ball (hips sideways, in cm).
+  const SHIFT = { 'F.loop': [9, -3], 'F.counter': [7, -2], 'F.drive': [6, -2], 'F.smash': [2, -2] };
+  // No two swings are quite the same: a small, repeatable difference worked out from the ball itself.
+  const wobble = (st, i) => { const v = Math.sin((st.p[0] * 91.7 + st.p[1] * 47.3 + st.p[2] * 13.9 + i * 2.39) * 43.17) * 9137.31; return (v - Math.floor(v)) * 2 - 1; };
   const BALL = 0.02, SKIN = 0.0067, BLADE = 0.0785; // ball radius, half the blade's thickness with rubber, blade radius
   // Where on the blade the ball meets it: tip to handle from the shot, and towards the leading edge when the racket travels sideways.
   function meet(R, V, spot) { const v = unit(V), out = clamp(spot || 0, -0.92, 0.92), ed = clamp(R[0] * v[0] + R[3] * v[1] + R[6] * v[2], -1, 1) * 0.42 * Math.sqrt(1 - out * out); return [ed * BLADE, -out * 0.92 * BLADE]; }
@@ -137,8 +141,8 @@
       like = fill(sv.like); const add = (d, w) => { const r = like.slice(); d.forEach((v, i) => (r[2 + i] += v * w)); return r; };
       const calm = add(sv.back, 0.35); START[st.wing].forEach((v, i) => (calm[7 + i] = v)); ts = [-0.72, -0.44, -0.24, -0.12, 0, 0.11, 0.2, 0.34]; rows = [calm, add(sv.back, 0.72), add(sv.back, 1), add(sv.back, 0.62), like, add(sv.foll, 0.85), add(sv.foll, 1.05), add(sv.foll, 0.95)]; feet = sv.feet; tip = sv.tip; spread = 0.045;
     } else {
-      const L = LIB[kindOf(st)], k = clamp(len(st.V) / (L.speed * 1.55 + 0.4), 0.42, 1.12), mid = L.q[6]; ts = TIMES; feet = L.feet; spread = 0.06;
-      rows = L.q.map((r) => r.map((v, i) => (i < 14 && i > 2 ? mid[i] + (v - mid[i]) * k : v)).concat(REST.slice(0, 3))); like = rows[6]; // a gentler shot is the same stroke, smaller
+      const L = LIB[kindOf(st)], k = clamp(len(st.V) / (L.speed * 1.55 + 0.4), 0.42, 1.12) * (1 + 0.05 * wobble(st, 0)), mid = L.q[6], sh = SHIFT[kindOf(st)] || [0, 0], calm = st.wing === 'B' ? 0.78 : 0.92, off = Array.from({ length: NQ }, (_, i) => (i > 2 && i < 7 ? 1.6 : i > 13 ? 5 : i > 6 ? 1.5 : 0.5) * wobble(st, i + 1)); ts = TIMES; feet = L.feet; spread = 0.06;
+      rows = L.q.map((r, n) => r.map((v, i) => (i === 0 ? v + mix(sh[0], sh[1], ease((ts[n] + 0.16) / 0.26)) : i < 14 && i > 2 ? mid[i] + (v - mid[i]) * k * (i > 6 && ts[n] > 0.05 ? calm : 1) : v)).concat(REST.slice(0, 3)).map((v, i) => v + off[i])); like = rows[6]; // a gentler shot is the same stroke, smaller
     }
     base = (t) => curve(ts, rows, t);
     // 1. The pose at contact.
@@ -152,7 +156,7 @@
     // 3. Away from contact, ease back to the measured movement.
     const near = (t) => 1 / (1 + (t / 0.34) ** 4), sharp = (t) => t * Math.exp(-((t / (spread * 1.6)) ** 2)), plain = (t) => { const q = base(t), u = near(t), w = sharp(t); for (let i = 0; i < 14; i++) q[i] = q[i] + D[i] * u + dv[i] * w; for (let i = 3; i < 14; i++) q[i] = soften(q[i], LIMIT[i]); return q; };
     // 4. Keep the racket above the table and off the body on the way in and out.
-    const gt = [-0.36, -0.28, -0.2, -0.13, -0.07, 0, 0.07, 0.13, 0.2, 0.28, 0.36, 0.46], fix = gt.map((t) => { const z = new Array(NQ).fill(0); if (!t) return z; const q = plain(t), f = fk(q, g), push = clearOf(f, g, at); if (!push) return z; const c = f.bat.c, to = [c[0] + push[0], c[1] + push[1], c[2] + push[2]], R = f.bat.R, s = solve(q, ARM, (x) => { const b = fk(x, g).bat; return [(b.c[0] - to[0]) * 260, (b.c[1] - to[1]) * 260, (b.c[2] - to[2]) * 260, (b.R[1] - R[1]) * 2, (b.R[4] - R[4]) * 2, (b.R[7] - R[7]) * 2]; }, { steps: 12 }); return s.map((v, i) => v - q[i]); });
+    const gt = [-0.36, -0.28, -0.2, -0.13, -0.07, 0, 0.07, 0.13, 0.2, 0.28, 0.36, 0.46], fix = gt.map((t) => { const z = new Array(NQ).fill(0); if (!t) return z; const q0 = plain(t); let q = q0; for (let pass = 0; pass < 3; pass++) { const f = fk(q, g), push = clearOf(f, g, at); if (!push) break; const c = f.bat.c, to = [c[0] + push[0], c[1] + push[1], c[2] + push[2]], R = f.bat.R, s = solve(q, ARM, (x) => { const b = fk(x, g).bat; return [(b.c[0] - to[0]) * 260, (b.c[1] - to[1]) * 260, (b.c[2] - to[2]) * 260, (b.R[1] - R[1]) * 2, (b.R[4] - R[4]) * 2, (b.R[7] - R[7]) * 2]; }, { steps: 12 }); q = s; } return q === q0 ? z : q.map((v, i) => v - q0[i]); });
     const any = fix.some((r) => r.some(Boolean)), out = { grip: sv ? sv.grip : 0, feet, turn: sv ? sv.turn : 0, meet: m, hit, side, at: (t) => { const q = plain(t); if (any) { const d = curve(gt, fix, t), w = Math.min(1, Math.abs(t) / 0.05); for (let i = 7; i < 14; i++) q[i] += d[i] * w * w; } return q; } }; return out;
   }
   const soften = (v, [lo, hi]) => (v > hi - 4 ? hi - 4 + 8 * (1 - Math.exp(-(v - hi + 4) / 8)) : v < lo + 4 ? lo + 4 - 8 * (1 - Math.exp(-(lo + 4 - v) / 8)) : v);
@@ -165,7 +169,7 @@
   function clearOf(f, g, at) {
     let up = 0, out = [0, 0, 0], big = 0; const T = f.T, mid = f.spine[2][0];
     for (const q of PROBE) { const w = app(f.bat.R, q[0], q[1], q[2], f.bat.c), x = w[0] + at.x, z = w[2] + at.z; if (Math.abs(x) < 0.80 && z < 1.41) up = Math.max(up, 0.782 - w[1]);
-      const d = sub(w, mid), l = [T[0] * d[0] + T[3] * d[1] + T[6] * d[2], T[1] * d[0] + T[4] * d[1] + T[7] * d[2], T[2] * d[0] + T[5] * d[1] + T[8] * d[2]]; if (l[1] < -0.3 || l[1] > 0.32) continue; const X = 0.215, Z = 0.165, r = Math.hypot(l[0] / X, l[2] / Z); if (r < 1 && 1 - r > big) { big = 1 - r; const k = (1 / Math.max(r, 0.2) - 1), fx = l[0] * k, fz = -Math.abs(l[2] * k) - 0.05 * big; out = app(T, fx, 0, fz); } }
+      const d = sub(w, mid), l = [T[0] * d[0] + T[3] * d[1] + T[6] * d[2], T[1] * d[0] + T[4] * d[1] + T[7] * d[2], T[2] * d[0] + T[5] * d[1] + T[8] * d[2]]; if (l[1] < -0.42 || l[1] > 0.32) continue; const X = 0.22, Z = 0.21, r = Math.hypot(l[0] / X, l[2] / Z); if (r < 1 && 1 - r > big) { big = 1 - r; const k = (1 / Math.max(r, 0.2) - 1), fx = l[0] * k, fz = -Math.abs(l[2] * k) - 0.05 * big; out = app(T, fx, 0, fz); } }
     return up > 0 || big > 0 ? [out[0], out[1] + Math.max(0, up), out[2]] : null;
   }
 
