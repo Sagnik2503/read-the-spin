@@ -5,18 +5,25 @@
   const TT = window.TT, P = TT.phys, C = P.C, { clamp, DEG } = P, T3 = window.THREE;
   const V = (x, y, z) => new T3.Vector3(x, y, z), UP = V(0, 1, 0);
   const ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-  const COL = { hall: 0x0f3a3f, floor: 0x1b5a5c, court: 0x226a69, barrier: 0x0c2e34, table: 0x2463d4, you: 0xffc83d, cpu: 0xff6b5e, dark: 0x17252b, skin1: 0xe9ac82, skin2: 0x8d5836 };
+  const COL = { hall: 0x0f3a3f, floor: 0x123f41, court: 0x17514f, barrier: 0x0c2e34, table: 0x0f43c4, you: 0xffc83d, cpu: 0xff6b5e, dark: 0x17252b, skin1: 0xe9ac82, skin2: 0x8d5836 };
   const SPIN = { top: '#ff7a3d', back: '#52d6ff', side: '#ffe14d', none: '#ffffff' };
 
   const renderer = new T3.WebGLRenderer({ canvas: document.getElementById('view'), antialias: true });
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T3.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T3.PCFSoftShadowMap; renderer.toneMapping = T3.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
   const scene = new T3.Scene(); scene.background = new T3.Color(COL.hall); scene.fog = new T3.Fog(COL.hall, 10, 27);
   const cam = new T3.PerspectiveCamera(38, 1, 0.05, 60);
-  scene.add(new T3.HemisphereLight(0xffffff, 0x6f9a90, 2.25));
-  const sun = new T3.DirectionalLight(0xfff3dc, 2.4); sun.position.set(-2.6, 7, 2.6); sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4.5, bottom: -4.5, near: 1, far: 14 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.015; scene.add(sun);
+  scene.add(new T3.HemisphereLight(0xfff6ea, 0x5a6d66, 0.85));
+  const sun = new T3.DirectionalLight(0xfff1dd, 2.5); sun.position.set(-2.4, 7, 2.2); sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4.5, bottom: -4.5, near: 1, far: 14 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.018; sun.shadow.radius = 5; scene.add(sun);
+  // A cool light from high behind each player draws a thin bright edge round hair and shoulders.
+  for (const [x, z, k] of [[3.2, 6.5, 0.95], [2.6, -6.5, 0.95]]) { const l = new T3.DirectionalLight(0xbfe4ff, k); l.position.set(x, 4.2, z); scene.add(l); }
+  // Low, warm fill from over the table, so faces are never in the dark.
+  for (const z of [-1, 1]) { const l = new T3.DirectionalLight(0xffe9d2, 0.55); l.position.set(0.8, 2.6, -3 * z); l.target.position.set(0, 1, 2 * z); scene.add(l, l.target); }
+  // What shiny things reflect: a dim hall with rows of soft light panels overhead.
+  { const e = new T3.Scene(), put = (w, h, d, c, k, p) => { const m = new T3.Mesh(new T3.BoxGeometry(w, h, d), new T3.MeshBasicMaterial({ color: new T3.Color(c).multiplyScalar(k), side: T3.DoubleSide })); m.position.set(...p); e.add(m); }; put(20, 9, 20, 0x6b7472, 0.5, [0, 3.5, 0]); put(19, 0.1, 19, 0x4d7a74, 0.45, [0, -0.9, 0]); for (const x of [-5, 0, 5]) for (const z of [-6, 0, 6]) put(3, 0.1, 1.2, 0xfff6e8, 9, [x, 6.5, z]); for (const z of [-9, 9]) put(14, 1.6, 0.1, 0xcfe9ff, 1.6, [0, 4, z]);
+    const g = new T3.PMREMGenerator(renderer); scene.environment = g.fromScene(e, 0.03).texture; g.dispose(); }
 
-  const mat = (c, r) => new T3.MeshStandardMaterial({ color: c, roughness: r == null ? 0.78 : r });
+  const mat = (c, r, e) => new T3.MeshStandardMaterial({ color: c, roughness: r == null ? 0.82 : r, envMapIntensity: e == null ? 0.45 : e });
   const add = (geo, m, p, parent, shadow) => { const o = new T3.Mesh(geo, m); if (p) o.position.set(...p); o.castShadow = shadow !== false; o.receiveShadow = true; (parent || scene).add(o); return o; };
   const box = (x, y, z) => new T3.BoxGeometry(x, y, z), sph = (r) => new T3.SphereGeometry(r, 24, 18);
 
@@ -34,7 +41,7 @@
     seats.forEach((q, i) => { fans.setMatrixAt(i, fm.makeTranslation(q[0], q[1] + 0.36, q[2])); fans.setColorAt(i, new T3.Color(tone[(i * 7) % 6])); heads.setMatrixAt(i, fm.makeTranslation(q[0], q[1] + 0.81, q[2])); heads.setColorAt(i, new T3.Color(skin[(i * 5) % 3])); }); scene.add(fans, heads); scene.traverse((o) => { if (o.material === step) o.receiveShadow = false; });
     // Umpire's table with a flip scoreboard.
     add(box(0.5, 0.03, 0.95), mat(0x2b5f66), [-3.35, 0.7, 0]); for (const z of [-0.4, 0.4]) add(box(0.4, 0.68, 0.03), mat(COL.dark), [-3.35, 0.34, z]); for (const z of [-0.16, 0.16]) add(box(0.03, 0.2, 0.24), mat(0xb9c7c4), [-3.3, 0.82, z], null, false);
-    add(box(1.525, 0.03, 2.74), mat(COL.table, 0.6), [0, C.H - 0.015, 0]);
+    add(box(1.525, 0.03, 2.74), mat(COL.table, 0.72, 0.3), [0, C.H - 0.015, 0]);
     const wl = new T3.MeshBasicMaterial({ color: 0xffffff }), ln = (x, z, w, d) => add(box(w, 0.002, d), wl, [x, C.H + 0.001, z], null, false);
     ln(0, 1.36, 1.525, 0.02); ln(0, -1.36, 1.525, 0.02); ln(0.7525, 0, 0.02, 2.74); ln(-0.7525, 0, 0.02, 2.74); ln(0, 0, 0.004, 2.74);
     add(box(1.4, 0.05, 2.5), mat(0x173f8c), [0, C.H - 0.055, 0]);
@@ -46,6 +53,11 @@
     for (let i = 0; i <= 1024; i += 10) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 86); g.stroke(); } for (let i = 0; i <= 86; i += 10) { g.beginPath(); g.moveTo(0, i); g.lineTo(1024, i); g.stroke(); }
     const net = new T3.Mesh(new T3.PlaneGeometry(1.83, C.NET), new T3.MeshBasicMaterial({ map: new T3.CanvasTexture(cv), transparent: true, side: T3.DoubleSide })); net.position.set(0, C.H + C.NET / 2, 0); scene.add(net);
     add(box(1.83, 0.014, 0.008), wl, [0, C.H + C.NET - 0.007, 0]); for (const x of [-0.915, 0.915]) add(box(0.02, 0.2, 0.03), mat(COL.dark), [x, C.H + 0.06, 0]); }
+
+  // Where feet and table legs meet the floor the light is shut out: a soft dark patch that fades as the foot lifts.
+  const shadeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(2,16,18,1)'); r.addColorStop(0.35, 'rgba(2,16,18,.62)'); r.addColorStop(0.7, 'rgba(2,16,18,.18)'); r.addColorStop(1, 'rgba(2,16,18,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new T3.CanvasTexture(c); })();
+  const shade = (w, d, o, parent) => { const m = new T3.Mesh(new T3.PlaneGeometry(w, d), new T3.MeshBasicMaterial({ map: shadeTex, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.order = 'YXZ'; m.rotation.x = -Math.PI / 2; m.position.y = 0.0065; m.renderOrder = 1; (parent || scene).add(m); return m; };
+  shade(2.6, 3.9, 0.5); for (const x of [-0.6, 0.6]) for (const z of [-1.05, 1.05]) shade(0.24, 0.24, 0.8).position.set(x, 0.0068, z);
 
   // ---- balls ----
   const ballTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#ff5a3c'; g.fillRect(0, 0, 64, 128); g.fillRect(128, 0, 64, 128); const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; return t; })();
@@ -72,7 +84,7 @@
   // The palm rests still, lifts, releases; the ball rises about 35 cm (the rules ask for 16) and falls to contact.
   const TOSS = 0.62, LIFT = 0.16, tossY = (a, y) => { const y0 = y + 0.25, v = (y - y0 + 4.905 * TOSS * TOSS) / TOSS; if (a <= TOSS) { const t = TOSS - a; return y0 + v * t - 4.905 * t * t; } const q = clamp((TOSS + LIFT - a) / LIFT, 0, 1); return y0 - (v * LIFT) / 2 * (1 - q * q); };
 
-  const WOOD = mat(0xe0b57c, 0.55), DARKWOOD = mat(0x6d3b1f, 0.6), TAPE = mat(0x1c2a44, 0.6), RED = mat(0xd9202f, 0.42), BLACK = mat(0x14171b, 0.42);
+  const WOOD = mat(0xe0b57c, 0.55), DARKWOOD = mat(0x6d3b1f, 0.6), TAPE = mat(0x1c2a44, 0.6), RED = mat(0xc4121f, 0.66, 0.35), BLACK = mat(0x0c0e10, 0.66, 0.35);
   /* Racket frame: -z is the tip, +y the forehand (red) side, +x the edge that is on top in a neutral grip. */
   function makeBat(parent) {
     const g = new T3.Group(), put = (geo, m) => { const o = add(geo, m, null, g); return o; }; parent.add(g);
@@ -90,14 +102,14 @@
   let clipNow = null; // the clip being drawn
   const smooth3 = (a, b) => { const l = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; return M.unit(l); };
   // While the shot is undecided the racket waits at the back; in live play it is already starting forward when the ball is there to be hit.
-  const SPAN = 0.0086; // measured half-stance in cm, fitted to these legs
+  const SPAN = 0.0076; // measured half-stance in cm, fitted to these legs
   const WAIT = -0.2, prepAt = (a, live) => (a < WAIT ? a : live ? WAIT + 0.1 * ease5((a - WAIT) / -WAIT) : WAIT);
 
   /* A player. Everything inside works in the player's own space, as a right-hander; a left-hander is the mirror image. */
   class Figure {
     constructor(o) {
       this.o = o; const g = (this.g = new T3.Group()); scene.add(g); if (o.cpu) g.rotation.y = Math.PI;
-      this.body = new TT.body.Body(g, o.cpu ? 'cpu' : 'you'); this.bat = makeBat(g);
+      this.body = new TT.body.Body(g, o.cpu ? 'cpu' : 'you'); this.bat = makeBat(g); this.shades = [shade(0.24, 0.42, 0.9, g), shade(0.24, 0.42, 0.9, g), shade(1.3, 1.1, 0.38, g)];
       const am = new T3.MeshBasicMaterial({ color: 0xffe14d }); this.arrow = new T3.Group(); this.arrow.add(new T3.Mesh(new T3.CylinderGeometry(0.006, 0.006, 1, 12), am), new T3.Mesh(new T3.ConeGeometry(0.02, 0.05, 18), am)); g.add(this.arrow); this.arrow.visible = false;
       this.glow = new T3.Mesh(new T3.RingGeometry(0.021, 0.027, 40), new T3.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 0, depthWrite: false, side: T3.DoubleSide })); this.bat.add(this.glow); this.glow.rotation.x = -Math.PI / 2; // where on the rubber the ball meets the racket
       this.torso = { position: V(0, 1.2, 2) }; this.spot = V(0, 1, 2); // chest and racket, in this player's space but not mirrored
@@ -111,26 +123,27 @@
        near = the foot on the side you move to; order follows published footwork guides (see README). Returns [free foot, racket foot]; each point is the ball of the foot. */
     feet(moves, strokes, T, root) {
       const h = this.o.hand(), rx = root.x * h; let mv = null, st = null; for (const m of moves) if (m.t0 <= T && T < m.t1 + 0.1) mv = m; for (const q of strokes) if (T > q.t - (q.serve ? 1.7 : 0.6) && T < q.t + 0.72) st = q;
-      let w = 0, lift = 0, turn = 0, out = 0; const plan = st && this.plan(st, moves, h), I0 = M.IDLE_FEET; if (st) { const a = T - st.t, i = st.serve ? 1 : ease5((a + 0.56) / 0.26), o = ease5((a - (st.serve ? 0.16 : 0.36)) / 0.32); w = i * (1 - o); lift = Math.sin(i * Math.PI) + Math.sin(o * Math.PI); turn = plan.turn * 0.8 * DEG * w; out = st.wing === 'F' && !st.serve ? 0.3 * w : 0; }
-      const F = plan ? [lerp(I0[0], plan.feet[0], w) * SPAN, lerp(I0[1], plan.feet[1], w) * SPAN] : [I0[0] * SPAN, I0[1] * SPAN], gap = plan ? Math.hypot(plan.feet[0] - I0[0], plan.feet[1] - I0[1]) / 100 : 0;
-      const base = (i, x, z) => V(x + (i ? F[0] : -F[0]), 0, z + (i ? F[1] : -F[1])), live = moves.live && moves.live.length, own = () => Math.min(0.06, gap * 0.45) * lift, ty = (i) => turn - (i ? 0.3 + out : -0.26);
-      if (!mv || live) { const wk = live ? root.walk || 0 : 0, mo = live ? clamp(root.sp || 0, 0, 1) : 0; return [0, 1].map((i) => { const f = base(i, rx, root.z), ph = wk * 9 + i * Math.PI; f.x += Math.cos(ph) * 0.08 * mo; f.y = Math.max(0, Math.sin(ph)) * 0.06 * mo + own(); f.turn = ty(i); return f; }); }
+      const plan = st && this.plan(st, moves, h), I0 = M.IDLE_FEET, gap = plan ? Math.hypot(plan.feet[0] - I0[0], plan.feet[1] - I0[1]) * SPAN + Math.abs(plan.turn) * 0.8 * DEG * 0.12 : 0, first = st && st.wing === 'B' ? 0 : 1;
+      // From the ready stance into the stroke's stance and back: one foot, then the other, each with a small lift.
+      const own = [0, 1].map((i) => { if (!st) return { w: 0, up: 0 }; const a = T - st.t - (i === first ? 0 : 0.11), k = st.serve ? 1 : ease5((a + 0.56) / 0.17), o = ease5((a - (st.serve ? 0.16 : 0.34)) / 0.2); return { w: k * (1 - o), up: Math.min(0.055, gap * 0.4) * (Math.sqrt(Math.sin(k * Math.PI)) + Math.sqrt(Math.sin(o * Math.PI))) }; });
+      const out = st && st.wing === 'F' && !st.serve ? 0.3 : 0, base = (i, x, z) => { const w = own[i].w, q = i ? 1 : -1; return V(x + q * (plan ? lerp(I0[0], plan.feet[0], w) : I0[0]) * SPAN, 0, z + q * (plan ? lerp(I0[1], plan.feet[1], w) : I0[1]) * SPAN); }, live = moves.live && moves.live.length, ty = (i) => (plan ? plan.turn * 0.8 * DEG * own[i].w : 0) - (i ? 0.3 + out * own[i].w : -0.26);
+      if (!mv || live) { const wk = live ? root.walk || 0 : 0, mo = live ? clamp(root.sp || 0, 0, 1) : 0; return [0, 1].map((i) => { const f = base(i, rx, root.z), ph = wk * 9 + i * Math.PI; f.x += Math.cos(ph) * 0.08 * mo; f.y = Math.max(0, Math.sin(ph)) * 0.06 * mo + own[i].up; f.turn = ty(i); return f; }); }
       const o = place(moves, mv.t0, moves.indexOf(mv)), x0 = o.x * h, z0 = o.z, x1 = mv.x1 * h, z1 = mv.z1, dx = x1 - x0, dist = Math.hypot(dx, z1 - z0), side = Math.sign(dx) || 1, near = mv.foot === 'stepin' || mv.foot === 'stepback' ? 1 : mv.foot === 'pivot' ? 0 : Math.abs(dx) > 0.08 ? (dx > 0 ? 1 : 0) : 1, k = (T - mv.t0) / Math.max(0.05, mv.t1 - mv.t0);
       const S = { onestep: [[[0, 0.75, 1]], [[0.5, 1.04, 1]]], shuffle: [[[0.16, 0.74, 1]], [[0, 0.3, 0.32], [0.56, 1.04, 1]]], crossover: [[[0, 0.2, 0.06], [0.48, 0.98, 1]], [[0.12, 0.6, 1.1, 0, -0.2], [0.82, 1.06, 1]]], stepin: [[[0.18, 0.82, 1, 0, -0.1], [0.86, 1.06, 1]], [[0, 0.32, 0.3], [0.62, 1.04, 1]]], stepback: [[[0, 0.52, 1]], [[0.4, 1, 1]]], pivot: [[[0.06, 0.64, 1]], [[0.44, 1, 1]]] }[mv.foot] || [[[0, 0.6, 1]], [[0.4, 1, 1]]];
       return [0, 1].map((i) => { let f = 0, ox = 0, oz = 0, up = 0; for (const [a, b, to, x, z] of S[i === near ? 0 : 1]) { if (k <= a) break; const q = ease((k - a) / (b - a)); up = Math.sin(q * Math.PI) * 0.085 * Math.min(1, dist * Math.abs(to - f) * 4 + 0.1); f = lerp(f, to, q); ox = lerp(ox, (x || 0) * side, q); oz = lerp(oz, z || 0, q); }
-        const p = base(i, lerp(x0, x1, f) + ox, lerp(z0, z1, f) + oz); p.y = Math.max(up, mv.foot === 'stay' ? 0 : own()); p.turn = ty(i); return p; });
+        const p = base(i, lerp(x0, x1, f) + ox, lerp(z0, z1, f) + oz); p.y = Math.max(up, own[i].up); p.turn = ty(i); return p; });
     }
     // When a step is cut short, each foot goes on from where it is with a quick low step.
     settle(ft, moves, T) {
       let mv = null; for (const m of moves) if (m.t0 <= T && T < m.t1 + 0.1) mv = m; const w = this.wf, cont = w && w.clip === clipNow && T > w.T - 0.04 && T - w.T < 0.1; if (w && !cont && Math.abs(T - w.T) > 1e-6) this.fj = null;
       const raw = ft.map((f) => f.clone()); if (cont && (w.mv !== mv || w.n !== moves.length || raw.some((f, i) => f.distanceTo(w.raw[i]) > 0.03 + 11 * (T - w.T)))) { const d = ft.map((f, i) => { const v = w.p[i].clone().sub(f); v.turn = w.p[i].turn - f.turn; return v; }); this.fj = d.some((v) => v.length() > 0.004 || Math.abs(v.turn) > 0.01) ? { T: Math.min(T, w.T), d, clip: clipNow } : null; }
-      const J = this.fj; if (J && J.clip === clipNow && T >= J.T) { const k = (T - J.T) / 0.2, q = 1 - ease5(k); if (k < 1) ft.forEach((f, i) => { const v = J.d[i], g = Math.hypot(v.x, v.z); f.x += v.x * q; f.z += v.z * q; f.y = Math.max(0, f.y + v.y * q) + Math.sin(ease5(k) * Math.PI) * Math.min(0.05, g * 0.2); f.turn += v.turn * q; }); }
+      const J = this.fj; if (J && J.clip === clipNow && T >= J.T) { const k = (T - J.T) / 0.2, q = 1 - ease5(k); if (k < 1) ft.forEach((f, i) => { const v = J.d[i], g = Math.hypot(v.x, v.z); f.x += v.x * q; f.z += v.z * q; f.y = Math.max(0, f.y + v.y * q) + (g > 0.006 ? Math.pow(Math.max(0, Math.sin(Math.min(1, k) * Math.PI)), 0.5) * Math.min(0.05, 0.012 + g * 0.3) : 0); f.turn += v.turn * q; }); }
       this.wf = { T, mv, raw, n: moves.length, clip: clipNow, p: ft.map((f) => { const v = f.clone(); v.turn = f.turn; return v; }) }; return ft;
     }
     // One leg: the heel lifts and rolls over the toes when the knee is driving forward or the leg would be too short.
     leg(a, f, heel) {
       const B = M.BONE, most = (B.thigh + B.shin) * 0.992, at = (d) => { const R = M.mul(M.RY(f.turn / DEG), M.RX(-d)); return { R, n: M.app(R, 0, B.ankle[0], B.ankle[1], [f.x, f.y + 0.02, f.z]), d }; }; let q = at(heel);
-      { const e = Math.max(0, M.len(M.sub(q.n, a)) - most); if (e > 0) { q = at(Math.max(heel, Math.min(44, heel + e * 420))); for (let i = 0; i < 4; i++) { const far = M.len(M.sub(q.n, a)) - most; if (far <= 0) break; const dx = a[0] - q.n[0], dz = a[2] - q.n[2], g = Math.hypot(dx, dz) || 1, m = Math.min(g, (far * M.len(M.sub(q.n, a))) / g); q.n = [q.n[0] + (dx / g) * m, q.n[1], q.n[2] + (dz / g) * m]; } } } // still too far: the foot is drawn in rather than the leg stretched
+      { const e = Math.max(0, M.len(M.sub(q.n, a)) - most); if (e > 0) { q = at(Math.max(heel, Math.min(44, heel + e * 420))); let drag = 0; for (let i = 0; i < 4; i++) { const far = M.len(M.sub(q.n, a)) - most; if (far <= 0) break; const dx = a[0] - q.n[0], dz = a[2] - q.n[2], g = Math.hypot(dx, dz) || 1, m = Math.min(g, (far * M.len(M.sub(q.n, a))) / g); q.n = [q.n[0] + (dx / g) * m, q.n[1], q.n[2] + (dz / g) * m]; drag += m; } q.n[1] += Math.min(0.05, Math.sqrt(drag) * 0.12); } } // it is picked up, not dragged // still too far: the foot is drawn in rather than the leg stretched
       let v = M.sub(q.n, a), l = M.len(v); if (l > most) { v = v.map((c) => (c * most) / l); l = most; } const u = v.map((c) => c / l), x = (l * l + B.thigh ** 2 - B.shin ** 2) / (2 * l), y = Math.sqrt(Math.max(0, B.thigh ** 2 - x * x)), fw = M.app(M.RY(f.turn / DEG), 0, 0.12, -1), t = M.dot(fw, u), p = M.unit(fw.map((c, i) => c - u[i] * t));
       const n = a.map((c, i) => c + v[i]); return { a, k: a.map((c, i) => c + u[i] * x + p[i] * y), n, x: smooth3(p, u), foot: q.R, toe: q.d };
     }
@@ -150,7 +163,8 @@
 
       // Feet and legs. The back foot drives up on its toes as the hips come through.
       const ft = this.settle(this.feet(moves, strokes, T, root), moves, T), drive = plan && !st.serve && st.wing === 'F' ? ease((q[3] + 12) / 34) * 24 * env : 0, side = (s) => M.app(t.P, B.hip * s, 0, 0, t.hip); ft.forEach((f) => (f.y += hop));
-      const legs = [this.leg(side(1), ft[1], drive + ft[1].y * 160), this.leg(side(-1), ft[0], ft[0].y * 160)];
+      const legs = [this.leg(side(1), ft[1], 7 + drive + ft[1].y * 160), this.leg(side(-1), ft[0], 7 + ft[0].y * 160)]; // always a little on the balls of the feet
+      ft.forEach((f, i) => { const m = this.shades[i], B1 = B.ankle[1] * 0.45; m.position.set(f.x + Math.sin(f.turn) * B1, 0.0068, f.z + Math.cos(f.turn) * B1); m.rotation.y = f.turn; m.material.opacity = 0.9 * Math.exp(-f.y * 14); }); this.shades[2].position.set(t.hip[0], 0.0066, t.hip[2]);
       let hy = q[4] * 0.35, hp = 6; if (look) { const e = [look.x * h - t.C[0], look.y - t.C[1] - 0.36, look.z - t.C[2]], fl = Math.hypot(e[0], e[2]); hy = Math.atan2(-e[0], -e[2]) / DEG; if (e[2] > 0.1) hy = q[4]; hp = clamp(-Math.atan2(e[1], Math.max(0.25, fl)) / DEG, -18, 42); } hy = clamp(hy, q[4] - 72, q[4] + 72); // eyes on the ball
       const face = M.mul(M.RY(hy), M.RX(-hp));
 
@@ -204,7 +218,7 @@ for (let i = (n == null ? moves.length : n) - 1; i >= 0; i--) { const m = moves[
     if (clip.explain) { you.streak(0, false); cpu.streak(0, false); let k = 0; clip.explain.forEach((e, i) => { const t = clamp(T, 0, e.end); showBall(balls[i], P.at(e.sim.frames, t), orient(e.sim)[clamp(Math.round(t / 0.004), 0, e.sim.frames.length - 1)], true, e.color); for (let u = 0; u < t && k < N; u += 0.02) { const f = P.at(e.sim.frames, u); M4.makeTranslation(f[0], f[1], f[2]); dots.setMatrixAt(k, M4); dots.setColorAt(k++, K0.set(e.color)); } }); dots.count = k; dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true; if (clip.bat) aimBat(still, V(...clip.bat.p), V(...clip.bat.n).normalize(), V(0, -clip.bat.n[2], clip.bat.n[1]).normalize(), false); return; }
     const b = ballAt(clip, T), eye = b && b.s[1] > 0.1 ? V(b.s[0], b.s[1], b.s[2]) : null; clipNow = clip; you.pose(clip.P, clip.prep ? clip.ps.concat(clip.prep) : clip.ps, T, o.arrows, eye, clip.as); cpu.pose(clip.A, clip.as, T, o.arrows, eye && V(-eye.x, eye.y, -eye.z), clip.ps); you.streak(T, o.streak); cpu.streak(T, o.streak); if (b) showBall(ball, b.s, b.q, o.reveal && !!b.sg);
     let k = 0; for (let i = 0; i < clip.segs.length; i++) { const s = clip.segs[i], end = Math.min(T, clip.segs[i + 1] ? clip.segs[i + 1].t0 : 1e9, s.t0 + s.sim.end); if (T - s.t0 > 2 && clip.segs.length > 2 && i < clip.segs.length - 2) continue; for (let t = 0; s.t0 + t < end && k < N; t += 0.018) { const f = P.at(s.sim.frames, t); M4.makeTranslation(f[0], f[1], f[2]); dots.setMatrixAt(k, M4); dots.setColorAt(k++, K0.set(o.trail && i === clip.segs.length - 1 ? o.trail : o.reveal ? spinColour(f) : '#ffffff')); } }
-    dots.count = k; dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true;
+    dots.count = o.dots === false ? 0 : k; dots.instanceMatrix.needsUpdate = dots.instanceColor.needsUpdate = true;
   }
   // Numbered footprints: where each foot lands on the way to the ball.
   const prints = Array.from({ length: 6 }, () => { const sh = new T3.Shape(); sh.absellipse(0, 0, 0.052, 0.135, 0, Math.PI * 2); const m = new T3.Mesh(new T3.ShapeGeometry(sh, 24), new T3.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false })); m.rotation.order = 'YXZ'; m.visible = false; scene.add(m); return m; });
@@ -215,6 +229,7 @@ for (let i = (n == null ? moves.length : n) - 1; i >= 0; i--) { const m = moves[
   function mark(name, p) { const m = marks[name]; m.visible = !!p; if (p) m.position.set(p.x, p.y == null ? C.H + 0.004 : p.y, p.z); }
 
   // ---- cameras: position, look-at, field of view ----
+  let focus = 'you'; const around = (a, r, y) => { const f = focus === 'cpu' ? cpu : you, s = focus === 'cpu' ? -1 : 1, t = f.torso.position, x = t.x * s, z = t.z * s; return [V(x + Math.sin(a) * r * s, y, z - Math.cos(a) * r * s), V(x, 0.84, z), 38]; };
   let GV = null; const VIEWS = {
     play: () => [V(1.55 * hand, 2.45, 4.95), V(0.05 * hand, 0.72, -0.25), 38], watch: () => [V(0.55, 1.62, 1.5), V(cpu.g.visible ? -cpu.torso.position.x * 0.8 : 0, 1.0, -1.7), 34],
     side: () => [V(5.3, 1.75, 0.15), V(0, 0.82, 0.05), 38], result: () => [V(4.5, 2.3, 2.3), V(0, 0.8, -0.15), 38], top: () => [V(0, 7.4, 0.02), V(0, 0, 0), 38], opponent: () => [V(-1.2, 2.1, -4.9), V(0, 0.8, 0.4), 38],
@@ -222,21 +237,25 @@ for (let i = (n == null ? moves.length : n) - 1; i >= 0; i--) { const m = moves[
     contact: () => { const q = clipNow && clipNow.ps[clipNow.ps.length - 1]; if (!q) return VIEWS.grip(); const c = V(...q.p), f = V(...q.n), side = V(-f.z, 0, f.x).normalize().multiplyScalar(q.wing === 'B' ? -hand : hand); return [c.clone().addScaledVector(f, 0.52).addScaledVector(side, 0.44).add(V(0, 0.16, 0)), c, 34]; },
     // From behind and above the feet, standing still, so every step shows.
     feet: () => { const m = clipNow && clipNow.P[0], t = m ? { x: (m.x0 + m.x1) / 2, z: (m.z0 + m.z1) / 2 } : you.torso.position; return [V(t.x - 0.5 * hand, 1.9, t.z + 3.1), V(t.x, 0.72, t.z - 0.1), 38]; },
-    body: () => { const t = you.torso.position; return [V(t.x + 2.75 * hand, 1.35, t.z - 1.0), V(t.x, 0.8, t.z - 0.2), 38]; }, front: () => { const t = you.torso.position; return [V(t.x + 1.1 * hand, 1.75, t.z - 2.7), V(t.x, 0.86, t.z), 38]; }, grip: () => { const b = you.spot, d = GV || V(-0.35 * hand, 0.3, -0.75); return [b.clone().add(d), b.clone().add(V(0, -0.02, 0.05)), 34]; }, explain: () => [V(4.3, 1.9, 1.9), V(0, 0.86, 0.25), 38], racket: () => [V(2.2, 1.35, 1.9), V(0, 1.02, 0.55), 38], hero: () => [V(-3.1, 1.7, 3.5), V(0.1, 0.85, 0.1), 38],
+    body: () => { const t = you.torso.position; return [V(t.x + 2.75 * hand, 1.35, t.z - 1.0), V(t.x, 0.8, t.z - 0.2), 38]; }, front: () => { const t = you.torso.position; return [V(t.x + 1.1 * hand, 1.75, t.z - 2.7), V(t.x, 0.86, t.z), 38]; }, grip: () => { const b = you.spot, d = GV || V(-0.35 * hand, 0.3, -0.75); return [b.clone().add(d), b.clone().add(V(0, -0.02, 0.05)), 34]; }, // Review: round whichever player is being looked at.
+    rboth: () => [V(4.6, 1.7, 0.2), V(0, 0.8, 0), 44],
+    rfront: () => around(0.16, 2.75, 1.35), rside: () => around(Math.PI / 2 * (focus === 'cpu' ? 1 : hand), 2.9, 1.15), rback: () => around(Math.PI, 2.9, 1.55), explain: () => [V(4.3, 1.9, 1.9), V(0, 0.86, 0.25), 38], racket: () => [V(2.2, 1.35, 1.9), V(0, 1.02, 0.55), 38], hero: () => [V(-3.1, 1.7, 3.5), V(0.1, 0.85, 0.1), 38],
   };
   const cur = { p: V(1.55, 2.45, 4.95), l: V(0, 0.72, -0.25), f: 38 }; let view = 'hero', orb = null, pad = { r: 0, b: 0 }, padNow = { r: 0, b: 0 }, W = 1, H = 1;
   const top = () => (W <= 820 ? 104 : 60);
   function setView(v, cut) { if (view !== v || orb) { view = v; orb = null; if (cut) camera(1, true); } }
   function camera(dt, hard) {
-    let p, l, f = 38; if (view === 'free' && orb) { l = orb.t; p = V(Math.sin(orb.a) * Math.cos(orb.b), Math.sin(orb.b), Math.cos(orb.a) * Math.cos(orb.b)).multiplyScalar(orb.r).add(l); hard = true; } else { [p, l, f] = VIEWS[view](); const wide = { result: 1.2, side: 1.3, explain: 1.2, hero: 1.5, racket: 1.05, play: 0.95, grip: 0.5, contact: 0.5, body: 0.95, front: 0.95, feet: 1.5 }[view] || 0.75; p.sub(l).multiplyScalar(clamp(Math.max(wide / ((W - pad.r) / H), 0.62 / (Math.max(150, H - pad.b - top()) / H)), 1, 2.6)).add(l); } // step back until the action fits the space the cards leave free
+    let p, l, f = 38; if (view === 'free' && orb) { l = orb.t; p = V(Math.sin(orb.a) * Math.cos(orb.b), Math.sin(orb.b), Math.cos(orb.a) * Math.cos(orb.b)).multiplyScalar(orb.r).add(l); hard = true; } else { [p, l, f] = VIEWS[view](); const wide = { result: 1.2, side: 1.3, explain: 1.2, hero: 1.5, racket: 1.05, play: 0.95, grip: 0.5, contact: 0.5, body: 0.95, front: 0.95, rfront: 0.9, rside: 0.95, rboth: 1.9, rback: 0.9, feet: 1.5 }[view] || 0.75; p.sub(l).multiplyScalar(clamp(Math.max(wide / ((W - pad.r) / H), 0.62 / (Math.max(150, H - pad.b - top()) / H)), 1, 2.6)).add(l); } // step back until the action fits the space the cards leave free
     const k = hard ? 1 : 1 - Math.exp(-dt * 4.2); cur.p.lerp(p, k); cur.l.lerp(l, k); cur.f = lerp(cur.f, f, k); padNow.r = lerp(padNow.r, pad.r, k); padNow.b = lerp(padNow.b, pad.b, k); cam.fov = cur.f; cam.setViewOffset(W, H, padNow.r / 2, (padNow.b - top()) / 2, W, H); cam.position.copy(cur.p); cam.lookAt(cur.l); cam.updateMatrixWorld();
   }
   function orbit(dx, dy, zoom) { if (!orb) { const d = cur.p.clone().sub(cur.l), r = d.length(); orb = { t: cur.l.clone(), r, a: Math.atan2(d.x, d.z), b: Math.asin(d.y / r) }; view = 'free'; } orb.a -= dx * 0.006; orb.b = clamp(orb.b + dy * 0.005, 0.04, 1.5); orb.r = clamp(orb.r * (zoom || 1), 0.8, 10); }
+  // Stand anywhere: look at a point from an angle round it (0 = from the near end), a height angle and a distance.
+  function orbitTo(p, a, b, r) { orb = { t: V(p.x, p.y, p.z), a, b, r }; view = 'free'; }
   const ray = new T3.Raycaster(); function pickPoint(nx, ny, y) { ray.setFromCamera({ x: nx, y: ny }, cam); const o = V(0, 0, 0); return ray.ray.intersectPlane(new T3.Plane(UP, -y), o) ? o : null; }
   function project(x, y, z) { const v = V(x, y, z).project(cam); return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H, ok: v.z < 1 }; }
   function render(dt) {
     const el = renderer.domElement, w = el.clientWidth, h = el.clientHeight, pr = Math.min(2, devicePixelRatio || 1); if (!w || !h) return;
-    if (el.width !== Math.floor(w * pr) || el.height !== Math.floor(h * pr)) { renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; W = w; H = h; } camera(dt); if (view === 'watch') you.g.visible = false; if (view === 'front') cpu.g.visible = false; // never stand in front of the serve
+    if (el.width !== Math.floor(w * pr) || el.height !== Math.floor(h * pr)) { renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = w / h; W = w; H = h; } camera(dt); if (view === 'watch') you.g.visible = false; if (view === 'front') cpu.g.visible = false; if (view === 'rfront') (focus === 'cpu' ? you : cpu).g.visible = false; // never stand in front of the serve
     const near = view === 'grip' || view === 'contact'; balls.forEach((b) => b.m.scale.setScalar(near ? 1 : 1.45)); renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.render(scene, cam);
     // Second, small picture that follows the racket hand.
     if (inset) { const f = inset.who === 'cpu' ? cpu : you, q = inset, was = f.g.visible; f.g.visible = true; f.bat.updateWorldMatrix(true, false); const c0 = f.bat.localToWorld(V(0, 0, 0.06)), c = (insetAt = !insetAt || insetAt.distanceTo(c0) > 0.6 ? c0 : insetAt.lerp(c0, 1 - Math.exp(-dt * 9))), sg = inset.who === 'cpu' ? -1 : 1, hd = inset.who === 'cpu' ? 1 : hand; cam2.aspect = q.w / q.h; cam2.updateProjectionMatrix(); insetFrom(f, c, sg, hd, dt); cam2.position.copy(c).add(insetOff); cam2.lookAt(c); const rings = balls.map((b) => b.ring.visible); balls.forEach((b) => { b.m.scale.setScalar(1); b.ring.visible = false; });
@@ -256,5 +275,8 @@ for (let i = (n == null ? moves.length : n) - 1; i >= 0; i--) { const m = moves[
     const st = clip.ps[clip.ps.length - 1]; if (!st || st.prep) return null; const m = you.plan(st, clip.P, hand), G = M.gripAt(m.grip), a = clamp(T - st.t, st.serve ? -0.9 : -0.55, 0.42), e = 0.006, q = m.at(a), u = m.at(a - e), v = m.at(a + e), w = (i) => Math.abs(v[i] - u[i]) / (2 * e), c = M.fk(u, G).bat.c, d = M.fk(v, G).bat.c;
     return { hips: [q[3], w(3)], chest: [q[4], w(4)], elbow: [180 - q[10], w(10)], wrist: [q[12], Math.hypot(w(12), w(13), w(11) * 0.6)], speed: M.len(M.sub(d, c)) / (2 * e) };
   }
-  TT.scene = { bodyNow, VIEWS, SERVE: M.SERVE, showPrints, setInset: (q) => (inset = q), draw, render, setView, orbit, setPaths, mark, pickPoint, project, ballAt, place, SPIN, serveRoot, setHand: (h) => (hand = h), setPad: (r, b) => (pad = { r, b }), get view() { return view; }, figures: { you, cpu }, gripFrom: (x, y, z) => (GV = x == null ? null : V(x, y, z)), el: renderer.domElement };
+  scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.isMeshBasicMaterial && !m.map && m.fog !== false && !m.vertexColors && m.side !== T3.BackSide) m.toneMapped = false; }); // marks keep their exact colours
+  // Work out every stroke of a clip beforehand, so a long rally never has to stop and think.
+  function prime(c) { for (const s of c.ps) you.plan(s, c.P, hand); for (const s of c.as) cpu.plan(s, c.A, 1); }
+  TT.scene = { prime, setFocus: (f) => (focus = f), bodyNow, VIEWS, SERVE: M.SERVE, showPrints, setInset: (q) => (inset = q), draw, render, setView, orbit, orbitTo, setPaths, mark, pickPoint, project, ballAt, place, SPIN, serveRoot, setHand: (h) => (hand = h), setPad: (r, b) => (pad = { r, b }), get view() { return view; }, figures: { you, cpu }, gripFrom: (x, y, z) => (GV = x == null ? null : V(x, y, z)), el: renderer.domElement };
 })();
