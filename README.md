@@ -19,6 +19,7 @@ Then do it again until your brain just gets it.
 - **Practice**: face any ball you like, work on your serves, or mess around in the contact lab and see what weird spin you can make.
 - **Match**: first to 5 against the computer. Four difficulty levels, pick your pain.
 - **Moves**: watch the shots, serves and footwork up close, and freeze them whenever you want.
+- **Review players**: watch any stroke or a full rally from every angle, down to quarter speed.
 
 ## Play it
 

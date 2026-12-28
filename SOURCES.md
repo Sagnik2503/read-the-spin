@@ -24,7 +24,7 @@ The nerdy bits: where the physics, technique and movement come from, and what is
 
 ## Where the people come from
 
-The players are `Sports_Male_02` and `Sports_Male_03` from the [Microsoft Rocketbox avatar library](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence, copyright Microsoft (see `lib/ROCKETBOX-LICENSE.txt`). Their football kit was repainted in club colours, logos were removed, and the long socks were shortened.
+Both players are fictional. They were made from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s body mesh, skeleton and system assets (skins, tee, trousers, shoes, hair, eyes), all released under CC0 1.0 (see `lib/MAKEHUMAN-LICENSE.txt`). `tools/build_people.py` shapes the bodies, cuts the trousers into shorts, paints the kit and removes makers' marks.
 
 ## Where the grip and stance come from
 
@@ -50,6 +50,8 @@ These were read as search summaries or web pages, not as full papers.
 - Footwork order comes from coaching guides. Split step timing and the exact blade spot for each rally shot are set by eye.
 - In live play the ball is hit about 0.12 seconds after the key, the time a forward swing takes.
 - The hook, shovel and fast serve animations, and the fade loop, reverse flick, sidespin push and sidespin block, are the author's interpretation. No coaching source was checked for their details.
+- The weight shift, the small step into each stroke, the recovery and the slight difference between one swing and the next are tuned by eye, not measured.
+- Clothes bend with the body. They are not simulated as loose cloth.
 - One type of rubber is modelled. Shot difficulty and scoring are tuned for teaching, not measured from players.
 - The ball is drawn larger than life so you can see it.
 

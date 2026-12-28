@@ -19,10 +19,11 @@ Every file in `js/` is an IIFE that adds one object to the global `TT`. They are
 | `data.js` | `TT.data` | Shots, serves, footwork, lessons (`levels`) and their text |
 | `coach.js` | `TT.coach` | Builds incoming balls, resolves and rates shots, explains mistakes, plays the opponent |
 | `motion.js` | `TT.motion` | Strokes and serves as joint angles, plus the solver that puts the racket on the ball |
-| `people.js` | `TT.people` | Packed player models (1.2 MB of base64) |
+| `people.js` | `TT.people` | Packed player models (3.8 MB of base64), built by `tools/build_people.py` |
 | `hand.js`, `body.js` | `TT.hand`, `TT.body` | Finger grips; fitting the models to the skeleton |
 | `scene.js` | `TT.scene` | Three.js hall, players, cameras |
 | `game.js` | `TT.game` | Game state, phases, main loop, saving |
+| `review.js` | `TT.review` | "Review players" screen: each movement and a rally, made with the game's own clips |
 | `ui.js` | `TT.ui` | HTML panels, input, startup |
 
 Things that span files:
