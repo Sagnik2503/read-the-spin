@@ -1,6 +1,7 @@
-/* The players' bodies. The people are ready-made: skinned, photo-textured models from the Microsoft Rocketbox library (MIT), packed in js/people.js.
+/* The players' bodies. The people are skinned, photo-textured models made with MakeHuman (CC0), packed in js/people.js by tools/build_people.py.
    This file lays their bones along the skeleton worked out in js/motion.js. Each bone gets the movement that carries it from the pose the person was
-   modelled in to the pose of this moment. Long bones that twist (upper arm, forearm) are split so the skin turns gradually along them. */
+   modelled in to the pose of this moment. Long bones that twist (upper arm, forearm) are split so the skin turns gradually along them, and a half-turned
+   bone at every elbow and knee keeps the joint round when it bends. */
 (function () {
   'use strict';
   const TT = window.TT, T3 = window.THREE, M = TT.motion, H = TT.hand, P = TT.people, { app, mul, unit, sub, dot, BONE, RX, RY } = M, DEG = Math.PI / 180, J = P.joints, I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -19,9 +20,9 @@
     const f = {}, S = J.R_UpperArm, E = J.R_Forearm, W = J.R_Hand, y = unit(sub(S, E)), y2 = unit(sub(E, W)), d = sub(W, E), k = dot(d, y), z = unit(sub(y.map((v) => v * k), d)), x = cross(y, z), U = cols(x, y, z), F = cols(x, y2, cross(x, y2));
     const a = turn([0, -1, 0], unit(sub(E, S))), rot = (() => { const m = mul(tr(a), U); return Math.atan2(m[2], m[0]) / DEG; })(), pro = (() => { const m = mul(tr(F), H.FRAME); return Math.atan2(m[2], m[0]) / DEG; })();
     Object.assign(f, { pelvis: [J.Pelvis, I3], spine: [J.Spine, I3], spine1: [J.Spine1, I3], chest: [J.Spine2, I3], neck: [J.Neck, I3], head: [J.Head, I3], eyeR: [J.REye, I3], eyeL: [J.LEye, I3] });
-    f.clR = [J.R_Clavicle, I3]; f.uaR = [S, mul(a, RY(rot * 0.3))]; f.ubR = [S, mul(a, RY(rot * 0.85))]; f.f0R = [E, F]; f.f1R = [E, mul(F, RY(pro * 0.5))]; f.f2R = [E, mul(F, RY(pro))]; f.haR = [W, H.FRAME];
+    f.clR = [J.R_Clavicle, I3]; f.uaR = [S, mul(a, RY(rot * 0.3))]; f.ubR = [S, mul(a, RY(rot * 0.85))]; f.elR = [E, midway(f.ubR[1], F, 0.5)]; f.f0R = [E, F]; f.f1R = [E, mul(F, RY(pro * 0.5))]; f.f2R = [E, mul(F, RY(pro))]; f.haR = [W, H.FRAME];
     const a0 = J.R_Thigh, kn = J.R_Calf, an = J.R_Foot, t = sub(J.R_Toe0, an), out = Math.atan2(t[0], -t[2]) / DEG, foot = RY(-out), ax = unit([foot[0], 0, foot[6]]), limb = (a, b) => { const v = unit(sub(a, b)), q = unit(sub(ax, v.map((c) => c * dot(ax, v)))); return cols(q, v, cross(q, v)); };
-    f.thR = [a0, limb(a0, kn)]; f.tuR = [a0, upperThigh(I3, f.thR[1])]; f.caR = [kn, limb(kn, an)]; f.foR = [an, foot]; f.toR = [app(foot, 0, -BONE.ankle[0], -BONE.ankle[1], an), foot];
+    f.thR = [a0, limb(a0, kn)]; f.tuR = [a0, upperThigh(I3, f.thR[1])]; f.caR = [kn, limb(kn, an)]; f.knR = [kn, midway(f.thR[1], f.caR[1], 0.5)]; f.foR = [an, foot]; f.toR = [app(foot, 0, -BONE.ankle[0], -BONE.ankle[1], an), foot];
     H.MODEL.forEach((q, i) => q.forEach(([p, R], k) => (f['gR' + i + k] = [app(H.FRAME, p[0], p[1], p[2], W), mul(H.FRAME, R)])));
     for (const n of Object.keys(f)) { if (/R$/.test(n) && n !== 'eyeR') f[n.slice(0, -1) + 'L'] = flip(f[n]); if (n.startsWith('gR')) f['gL' + n.slice(2)] = flip(f[n]); } return f;
   })();
@@ -34,18 +35,22 @@
     for (const s of [1, -1]) { const e = app(look, EYE[0] * s, EYE[1], EYE[2], ho); let R = look; if (see) { const d = unit(sub(see, e)), l = app(tr(look), d[0], d[1], d[2]), c = (v, a) => Math.max(-a, Math.min(a, v)); R = mul(look, mul(RY(c(Math.atan2(-l[0], -l[2]) / DEG, 28)), RX(c(Math.asin(l[1]) / DEG, 20)))); } f[s > 0 ? 'eyeR' : 'eyeL'] = [e, R]; }
     arms.forEach((a, i) => {
       const s = i ? -1 : 1, n = i ? 'L' : 'R', co = app(t.T, CLAV[0] * s, CLAV[1], CLAV[2], t.C), d = unit(app(tr(t.T), ...sub(a.S, co))); f['cl' + n] = [co, mul(t.T, turn([CLDIR[0] * s, CLDIR[1], CLDIR[2]], d))];
-      f['ua' + n] = [a.S, mul(a.U0, RY(a.rot * s * 0.3))]; f['ub' + n] = [a.S, mul(a.U0, RY(a.rot * s * 0.85))]; f['f0' + n] = [a.E, a.F]; f['f1' + n] = [a.E, mul(a.F, RY(a.pro * s * 0.5))]; f['f2' + n] = [a.E, mul(a.F, RY(a.pro * s))]; f['ha' + n] = [a.W, a.H];
+      f['ua' + n] = [a.S, mul(a.U0, RY(a.rot * s * 0.3))]; f['ub' + n] = [a.S, mul(a.U0, RY(a.rot * s * 0.85))]; f['f0' + n] = [a.E, a.F]; f['el' + n] = [a.E, midway(f['ub' + n][1], a.F, 0.5)]; f['f1' + n] = [a.E, mul(a.F, RY(a.pro * s * 0.5))]; f['f2' + n] = [a.E, mul(a.F, RY(a.pro * s))]; f['ha' + n] = [a.W, a.H];
       H.bones(hands[i]).forEach((q, g) => q.forEach((b, k) => { const [p, R] = i ? flip(b) : b; f['g' + n + g + k] = [app(a.H, p[0], p[1], p[2], a.W), mul(a.H, R)]; }));
     });
-    legs.forEach((l, i) => { const n = i ? 'L' : 'R', y = unit(sub(l.a, l.k)), y2 = unit(sub(l.k, l.n)); const T = cols(l.x, y, cross(l.x, y)); f['th' + n] = [l.a, T]; f['tu' + n] = [l.a, upperThigh(t.P, T)]; f['ca' + n] = [l.k, cols(l.x, y2, cross(l.x, y2))]; f['fo' + n] = [l.n, l.foot]; f['to' + n] = [app(l.foot, 0, -BONE.ankle[0], -BONE.ankle[1], l.n), mul(l.foot, RX(l.toe || 0))]; }); return f;
+    legs.forEach((l, i) => { const n = i ? 'L' : 'R', y = unit(sub(l.a, l.k)), y2 = unit(sub(l.k, l.n)); const T = cols(l.x, y, cross(l.x, y)); f['th' + n] = [l.a, T]; f['tu' + n] = [l.a, upperThigh(t.P, T)]; f['ca' + n] = [l.k, cols(l.x, y2, cross(l.x, y2))]; f['kn' + n] = [l.k, midway(T, f['ca' + n][1], 0.5)]; f['fo' + n] = [l.n, l.foot]; f['to' + n] = [app(l.foot, 0, -BONE.ankle[0], -BONE.ankle[1], l.n), mul(l.foot, RX(l.toe || 0))]; }); return f;
   }
 
   const raw = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
   const pic = (s, colour) => { const im = new Image(), t = new T3.Texture(im); im.onload = () => (t.needsUpdate = true); im.src = 'data:image/webp;base64,' + s; if (colour) t.colorSpace = T3.SRGBColorSpace; t.anisotropy = 8; return t; };
+  // Light goes a little way into skin and comes out red, so the edge between light and shade is soft and warm.
+  const LOOK = { skin: 0.56, cloth: 0.88 }, soft = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', T3.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 wrap = vec3( 0.34, 0.13, 0.07 ); vec3 irradiance = saturate( ( dot( geometryNormal, directLight.direction ) + wrap ) / ( 1.0 + wrap ) ) * directLight.color;')); }; return m; };
   function person(q) {
     const g = new T3.BufferGeometry(), pos = new Float32Array(raw(q.pos, Int16Array)).map((v) => v / 15000); g.setAttribute('position', new T3.BufferAttribute(pos, 3)); g.setAttribute('normal', new T3.BufferAttribute(raw(q.nor, Int8Array), 3, true)); g.setAttribute('uv', new T3.BufferAttribute(raw(q.uv, Uint16Array), 2, true)); g.setAttribute('skinIndex', new T3.BufferAttribute(raw(q.si, Uint8Array), 4)); g.setAttribute('skinWeight', new T3.BufferAttribute(raw(q.sw, Uint8Array), 4, true)); g.setIndex(new T3.BufferAttribute(raw(q.idx, Uint16Array), 1));
     let at = 0; q.parts.forEach((n, i) => { if (n) g.addGroup(at, n, i); at += n; });
-    const X = q.tex, skin = (map, nor, r) => new T3.MeshStandardMaterial({ map: pic(map, true), normalMap: pic(nor), roughness: r }), mats = [skin(X.body, X.bodyN, 0.74), skin(X.head, X.headN, 0.62)]; if (X.hair) mats.push(new T3.MeshStandardMaterial({ map: pic(X.hair, true), alphaTest: 0.4, side: T3.DoubleSide, roughness: 0.8 })); return [g, mats];
+    const X = q.tex, L = LOOK, set = (m, map, nor, k) => { m.map = pic(map, true); if (nor) { m.normalMap = pic(nor); m.normalScale.set(k, k); } return m; }, cloth = (map, nor) => set(new T3.MeshPhysicalMaterial({ roughness: L.cloth, sheen: 0.45, sheenRoughness: 0.55, sheenColor: 0x8a8f90, side: T3.DoubleSide, envMapIntensity: 0.8 }), map, nor, 1.25);
+    const skin = soft(set(new T3.MeshPhysicalMaterial({ roughness: L.skin, specularIntensity: 0.55, clearcoat: 0.06, clearcoatRoughness: 0.42 }), X.skin, X.skinN, 0.8)), hair = set(new T3.MeshStandardMaterial({ alphaTest: 0.12, alphaToCoverage: true, side: T3.DoubleSide, roughness: 0.7, envMapIntensity: 0.45 }), X.hair), eyes = set(new T3.MeshStandardMaterial({ alphaTest: 0.5, roughness: 0.12, envMapIntensity: 1.1 }), X.eyes);
+    return [g, [skin, cloth(X.shirt, X.shirtN), cloth(X.shorts, X.shortsN), set(new T3.MeshStandardMaterial({ roughness: 0.68 }), X.shoes), hair, eyes]];
   }
 
   class Body {
