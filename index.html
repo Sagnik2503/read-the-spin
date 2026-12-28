@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read the Spin</title>
+<meta name="claude:search" content="An interactive 3D table tennis trainer that teaches players to read spin and choose the right shot. Each ball is one question at a time: watch the racket, name the spin, pick a shot, see the result replayed beside the better shot. Includes step-by-step lessons, a ball builder, serve practice, a contact lab where you set how the racket brushes the ball, matches against the computer and animated technique guides for serves, strokes and footwork. Dark teal hall, blue table, white cards. Also called a ping pong simulator or ping pong game.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="3D table tennis hall. Drag to look around."></canvas>
+<header>
+  <button id="brand" type="button" data-a="mode" data-v="learn">Read the Spin</button>
+  <nav id="nav" aria-label="Sections"></nav>
+  <details id="opts"><summary>Settings</summary><div><button id="hand" type="button"></button><button id="sound" type="button"></button></div></details>
+</header>
+<p id="load">Setting up the table…</p>
+<div id="where"></div>
+<div id="cap" role="status"></div>
+<div id="calls" aria-hidden="true"></div>
+<div id="inset" aria-hidden="true" hidden><span></span></div>
+<div id="ring" aria-hidden="true" hidden></div>
+<section id="tray" aria-label="Your move" hidden></section>
+<aside id="side" aria-label="Details" hidden></aside>
+<script src="lib/three.min.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/data.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/people.js"></script>
+<script src="js/hand.js"></script>
+<script src="js/body.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
