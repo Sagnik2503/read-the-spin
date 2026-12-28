@@ -196,6 +196,16 @@
     return r;
   }
 
+  /* No-spin: from a push that works, turn the swing until it runs along the line the racket faces plus just enough brush to stop the ball turning.
+     Tries small changes of angle and speed and keeps the legal ball with the least spin. */
+  function flatHit(s, pose, h) {
+    let best = null; const yaw = Math.atan2(pose.n[0], -pose.n[2]);
+    for (let tilt = 4; tilt <= 48; tilt += 4) for (let elev = -30; elev <= 36; elev += 6) for (let v = 1; v <= 5; v += 0.5) {
+      const a = tilt * DEG, e = elev * DEG, n = [Math.sin(yaw) * Math.cos(a), Math.sin(a), -Math.cos(yaw) * Math.cos(a)], V = [Math.sin(yaw) * Math.cos(e) * v, Math.sin(e) * v, -Math.cos(yaw) * Math.cos(e) * v], s1 = P.hit(s, n, V, 0.62), spin = Math.hypot(s1[6], s1[7], s1[8]) / C.RPS; if (spin > (best ? best.spin : 9)) continue;
+      const sim = P.simulate(s1, { maxT: 2.2 }), out = P.outcome(sim, 1, false), x = sim.events.find((q) => q.type === 'cross'); if (out.result !== 'in' || !x || x.s[1] - C.H - C.NET > 0.24) continue; best = { spin, n, V, sim, out };
+    } return best || { spin: 99, n: pose.n, V: pose.V, sim: P.simulate(P.hit(s, pose.n, pose.V, 0.6), { maxT: 2.2 }) };
+  }
+
   const DEF = (shot) => ({ x: 0, z: shot.z });
   // A plan that does everything right with a given shot.
   function perfect(b, shotId, wing, h, from, target) {
@@ -385,5 +395,5 @@
     return { r: null, inc };
   }
 
-  TT.coach = { contactOf, labContact, labSolve, GOALS, serveSpot, choices, footSpot, rnd, pick, makeSpec, makeBall, fromState, timeAt, phaseAt, truth, spinName, believed, idealStance, home, autoWing, bestFoot, footOK, travel, resolve, perfect, rateShot, options, misreads, review, cues, areasOf, AREAS, reply, RESULT, wingFor, DEPTH };
+  TT.coach = { flatHit, contactOf, labContact, labSolve, GOALS, serveSpot, choices, footSpot, rnd, pick, makeSpec, makeBall, fromState, timeAt, phaseAt, truth, spinName, believed, idealStance, home, autoWing, bestFoot, footOK, travel, resolve, perfect, rateShot, options, misreads, review, cues, areasOf, AREAS, reply, RESULT, wingFor, DEPTH };
 })(typeof window !== 'undefined' ? window : globalThis);

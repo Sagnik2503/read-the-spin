@@ -76,11 +76,16 @@
   }
   function tally(b, p, r) { const t = K.truth(b), ok = p.read.main === t.main && p.read.dir === t.dir; G.toast = { ok: r.out.result === 'in', text: r.out.result === 'in' ? 'In' + (ok ? '' : ', but it was ' + K.spinName(t)) : K.RESULT[r.out.result](r) }; if (!G.again) stat(b, ok, r.out.result === 'in'); }
 
+  // The computer's step, stroke and ball in answer to r, added to clip c.
+  function cpuReply(c, r, t, skill, shots) {
+    const rep = K.reply(r, skill == null ? 0.95 : skill, shots || 0); G.rep = rep; if (!rep || !rep.r || rep.r.whiff) return null;
+    const a = rep.r, ta = t + a.t, now = S3.place(c.A, t); c.A = Object.assign(c.A.filter((m) => m.t0 <= t + 0.05), { start: c.A.start }); c.A.push({ t0: t + 0.06, t1: ta - 0.03, x0: now.x, z0: now.z, x1: a.body.x, z1: a.body.z, foot: K.bestFoot(now, a.body, a.wing, 1) }, back(a.body, ta + 0.2)); c.as.push({ t: ta, p: a.real.slice(0, 3), n: a.pose.n, V: a.pose.V, spot: a.spot, wing: a.wing, shot: a.shot.id });
+    const nb = K.fromState(P.flip(a.s1), { kind: 'stroke', shot: a.shot.id }, false); nb.t0 = ta; c.segs.push({ t0: ta, sim: nb.sim }); return nb;
+  }
   // The computer answers the player's ball.
   function answer(r) {
-    const c = G.clip, t = c.segs[c.segs.length - 1].t0, rep = K.reply(r, G.rally ? G.rally.skill : 0.6, G.rally ? G.rally.shots : 0); G.rep = rep; if (!rep || !rep.r || rep.r.whiff) { if (G.rally) G.rally.win = 'you'; c.end = t + r.out.e.t + 0.6; return; }
-    const a = rep.r, ta = t + a.t, now = S3.place(c.A, t); c.A = Object.assign(c.A.filter((m) => m.t0 <= t + 0.05), { start: c.A.start }); c.A.push({ t0: t + 0.06, t1: ta - 0.03, x0: now.x, z0: now.z, x1: a.body.x, z1: a.body.z, foot: K.bestFoot(now, a.body, a.wing, 1) }, back(a.body, ta + 0.2)); c.as.push({ t: ta, p: a.real.slice(0, 3), n: a.pose.n, V: a.pose.V, spot: a.spot, wing: a.wing, shot: a.shot.id });
-    const nb = K.fromState(P.flip(a.s1), { kind: 'stroke', shot: a.shot.id }, false); nb.t0 = ta; c.segs.push({ t0: ta, sim: nb.sim }); G.replyBall = nb; const e = nb.out.e ? nb.out.e.t : 0.8;
+    const c = G.clip, t = c.segs[c.segs.length - 1].t0, nb = cpuReply(c, r, t, G.rally ? G.rally.skill : 0.6, G.rally ? G.rally.shots : 0); if (!nb) { if (G.rally) G.rally.win = 'you'; c.end = t + r.out.e.t + 0.6; return; }
+    const ta = nb.t0; G.replyBall = nb; const e = nb.out.e ? nb.out.e.t : 0.8;
     if (!G.rally) { c.end = ta + e + 0.35; return; } if (nb.out.result !== 'in' || nb.tLow - nb.tb < 0.05) { G.rally.win = 'you'; c.end = ta + e + 0.4; return; }
     G.rally.shots++; G.b = nb; c.end = ta + nb.sim.end; prepare(nb);
   }
@@ -147,8 +152,8 @@
   function loop(speed, view) { G.T = G.clip.start; G.recap = [G.clip.start, G.clip.end]; G.playing = true; G.speed = speed; clearMarks(); S3.setPaths(null); if (view) S3.setView(view); }
 
   // The coach plays the ball, correctly or with a chosen misread.
-  function demoBall(b, id, readAs, foot, from) {
-    from = from || K.home(h()); const wing = K.autoWing(P.at(b.sim.frames, K.timeAt(b, D.shot(id).u))[0], h()), plan = K.perfect(b, id, foot ? 'F' : wing, h(), from); if (readAs) plan.read = readAs; if (foot) plan.foot = foot; const r = K.resolve(b, plan), base = b.t0; let c; { const d = Math.hypot(from.x - r.body.x, from.z - r.body.z); if (d > 0.7 && !foot) from = { x: r.body.x + ((from.x - r.body.x) * 0.7) / d, z: r.body.z + ((from.z - r.body.z) * 0.7) / d }; } if (b.spec.top == null) c = Object.assign({ segs: [{ t0: 0, sim: b.sim }], P: [], ps: [], A: [], as: [], start: 0 }); else c = clipFor(b, from); b.t0 = base; c.P.start = from; c.A.start = c.A.start || K.home(1);
+  function demoBall(b, id, readAs, foot, from, side) {
+    from = from || K.home(h()); const wing = side || K.autoWing(P.at(b.sim.frames, K.timeAt(b, D.shot(id).u))[0], h()), plan = K.perfect(b, id, foot ? 'F' : wing, h(), from); if (readAs) plan.read = readAs; if (foot) plan.foot = foot; const r = K.resolve(b, plan), base = b.t0; let c; { const d = Math.hypot(from.x - r.body.x, from.z - r.body.z); if (d > 0.7 && !foot) from = { x: r.body.x + ((from.x - r.body.x) * 0.7) / d, z: r.body.z + ((from.z - r.body.z) * 0.7) / d }; } if (b.spec.top == null) c = Object.assign({ segs: [{ t0: 0, sim: b.sim }], P: [], ps: [], A: [], as: [], start: 0 }); else c = clipFor(b, from); b.t0 = base; c.P.start = from; c.A.start = c.A.start || K.home(1);
     c.P.push({ t0: Math.max((b.t0 || 0) - 0.1, Math.min(crossT(b) * 0.5, r.t - 0.55)), t1: r.t - 0.05, x0: from.x, z0: from.z, x1: r.body.x, z1: r.body.z, foot: plan.foot }); c.ps.push({ t: r.t, p: r.real.slice(0, 3), n: r.pose.n, V: r.pose.V, spot: r.spot, wing: r.wing, shot: r.shot.id }); const m = K.home(h()); c.P.push({ t0: r.t + 0.22, t1: r.t + 0.7, x0: r.body.x, z0: r.body.z, x1: m.x, z1: m.z, foot: K.bestFoot(r.body, m, 'B', h()) }); if (r.sim) c.segs.push({ t0: r.t, sim: r.sim }); c.end = r.t + Math.max(0.75, r.out.e ? r.out.e.t + 0.3 : 0.9); G.clip = c; loop(0.35); return r;
   }
   G.show = (id, readAs) => { const b = G.review && G.review.ball || G.b; if (!b || b.tb == null) return; if (!G.stash) G.stash = { clip: G.clip }; const r = demoBall(b, id, readAs); S3.setView('result'); G.phase = 'demo'; G.demo = { title: readAs ? K.RESULT[r.out.result](r).replace(/^./, (x) => x.toUpperCase()) : `${r.shot.name}: ${r.shot.does.toLowerCase()}`, sub: readAs ? 'This is what the wrong read does to the same shot.' : r.shot.why, back: 'result' }; ui(); };
@@ -201,6 +206,8 @@
   G.weakest = () => Object.keys(K.AREAS).map((a) => { const s = save.areas[a]; return { a, v: s && s.n >= 1 ? (s.read + s.land + 1) / (2 * s.n + 2) : 0.62 }; }).sort((x, y) => x.v - y.v).slice(0, 3).map((o) => o.a);
   G.setHand = (v) => { save.hand = v; persist(); S3.setHand(v); G.setMode(G.mode); };
 
+  G.kit = { demoBall, serveClip, clipFor, ballFrom, cpuReply };
+
   // ---- main loop ----
   // In pause mode the film slows down around the opponent's contact, which is the moment to look at.
   function film() { const b = G.b, r = G.T - b.t0; if (G.pace) return PACE[G.pace]; if (G.rally && b.t0 && !G.rewatch) return r < -0.15 ? 0.8 : r < 0.1 ? 0.3 : 0.45; if (r < -0.3) return b.serve ? 0.75 : 0.8; if (r < -0.1) return 0.35; if (r < 0.06) return 0.09; return 0.4; }
@@ -208,16 +215,16 @@
   G.tick = (now) => {
     const real = clamp((now - prev) / 1000, 0, 0.05); prev = now; const c = G.clip; if (!c) return; const old = G.T, ph = G.phase, b = G.b;
     if (G.playing) {
-      let sp = G.speed; if (sp < 1 && G.recap && !c.explain) { let w = 0; for (const q of c.ps) w = Math.max(w, Math.exp(-(((G.T - q.t) / 0.1) ** 2))); sp *= 1 - 0.68 * w; } /* ease into the contact and out again */ if (ph === 'watch' || G.rewatch) sp = film(); else if (ph === 'time') sp = G.timeSpeed; else if (ph === 'play') sp = G.pace ? PACE[G.pace] : G.servePlan ? (G.T < -0.25 ? 0.8 : G.T < 0.12 ? 0.25 : 0.6) : 0.5; if (!G.pace && ['watch', 'play'].includes(ph) && !G.servePlan) { const q = c.ps[c.ps.length - 1]; if (q) sp = Math.min(sp, 0.5) * (1 - 0.6 * Math.exp(-(((G.T - q.t) / 0.13) ** 2))) + Math.max(0, sp - 0.5) * (1 - Math.exp(-(((G.T - q.t) / 0.3) ** 2))); } /* your own contact is worth seeing too */ if (!G.pace && ph !== 'time' && Math.abs(G.T - lastT) < 0.05) sp = lastSp + (sp - lastSp) * (1 - Math.exp(-real * 14)); /* no sudden changes of film speed */ lastSp = sp; G.T += real * sp; lastT = G.T;
+      let sp = G.speed; if (sp < 1 && G.recap && !c.explain && ph !== 'review') { let w = 0; for (const q of c.ps) w = Math.max(w, Math.exp(-(((G.T - q.t) / 0.1) ** 2))); sp *= 1 - 0.68 * w; } /* ease into the contact and out again */ if (ph === 'watch' || G.rewatch) sp = film(); else if (ph === 'time') sp = G.timeSpeed; else if (ph === 'play') sp = G.pace ? PACE[G.pace] : G.servePlan ? (G.T < -0.25 ? 0.8 : G.T < 0.12 ? 0.25 : 0.6) : 0.5; if (!G.pace && ['watch', 'play'].includes(ph) && !G.servePlan) { const q = c.ps[c.ps.length - 1]; if (q) sp = Math.min(sp, 0.5) * (1 - 0.6 * Math.exp(-(((G.T - q.t) / 0.13) ** 2))) + Math.max(0, sp - 0.5) * (1 - Math.exp(-(((G.T - q.t) / 0.3) ** 2))); } /* your own contact is worth seeing too */ if (!G.pace && ph !== 'time' && Math.abs(G.T - lastT) < 0.05) sp = lastSp + (sp - lastSp) * (1 - Math.exp(-real * 14)); /* no sudden changes of film speed */ lastSp = sp; G.T += real * sp; lastT = G.T;
       if (G.wind != null) { G.T = Math.max(G.wind, old - real * 1.1); if (G.T <= G.wind) { G.wind = null; commit(); } }
       else if (ph === 'watch') { const rel = G.T - b.t0; if (!G.rewatch && rel > 0.1 && S3.view === 'watch') S3.setView('play'); if (!G.pace) { if (rel >= b.tf) { G.T = b.t0 + b.tf; ask(); } } else if (G.swing != null && rel >= G.swing - LEAD) commit(); else if (rel > b.tEnd + 0.1) { G.last = { b, plan: null }; c.end = b.t0 + b.sim.end; G.phase = 'play'; if (G.rally) G.rally.win = 'cpu'; ui(); } }
       else if (ph === 'ask' && G.rewatch) { if (G.T > b.t0 + 0.12) S3.setView('play'); if (G.T >= b.t0 + b.tf) { G.T = b.t0 + b.tf; G.rewatch = false; G.playing = false; ui(); } }
       else if (ph === 'time') { const rel = G.T - b.t0; if (rel >= Math.min(b.tLow + 0.12, b.tEnd)) { G.plan.t = Math.min(b.tLow + 0.1, b.tEnd - 0.01); G.timed = true; commit(); } }
       else if (ph === 'play') { if (G.T >= c.end) { G.T = c.end; finish(); } }
-      else if (G.recap && G.T >= G.recap[1]) { if (ph === 'explain') { G.ex.alt++; build(); } else G.T = G.recap[0]; }
+      else if (G.recap && G.T >= G.recap[1]) { if (ph === 'explain') { G.ex.alt++; build(); } else if (ph === 'review') TT.review.end(); else G.T = G.recap[0]; }
       if (!['home', 'setup', 'brief', 'explain', 'result', 'moves'].includes(ph)) sounds(old, G.T);
     }
     warmUp(); const asking = ['watch', 'ask', 'time', 'play'].includes(ph); G.reveal = !asking || G.hint || (ph === 'play' && !G.rally);
-    const lab = ph === 'setup' && G.mode === 'practice' && G.tab === 'touch'; S3.draw(G.clip, G.T, { streak: true, reveal: lab ? G.playing : G.reveal, arrows: ph === 'result' || ph === 'demo' || ph === 'moves' || ph === 'brief' || lab || (asking && G.hint), trail: ph === 'result' && G.review && !G.review.serve ? (G.review.good ? '#7dffb0' : '#ff6b5e') : null }); S3.render(real); TT.ui.frame();
+    const lab = ph === 'setup' && G.mode === 'practice' && G.tab === 'touch'; S3.draw(G.clip, G.T, { streak: ph !== 'review', dots: ph !== 'review' || S3.view === 'play', reveal: ph === 'review' ? S3.view === 'play' : lab ? G.playing : G.reveal, arrows: ph === 'result' || ph === 'demo' || ph === 'moves' || ph === 'brief' || lab || (asking && G.hint), trail: ph === 'result' && G.review && !G.review.serve ? (G.review.good ? '#7dffb0' : '#ff6b5e') : null }); S3.render(real); TT.ui.frame();
   };
 })();
